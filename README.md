@@ -40,7 +40,7 @@ docker compose exec -T backend python -m scripts.seed_demo
 
 ## 模型
 
-用 scikit-learn IsotonicRegression 分别拟合相同网格的顺逆曲线。定位销权重 3，照片 1，拟合为随转速不降的加权平方误差最小值。在公共节点检查最大绝对回差，超过该表限制或加权角度均方根误差超过 2.5°时要求调整。盲点从未用于拟合的两个相邻转速区间中取整数中点，再对各方向线性插值。见证输入中每个方向必须在预测 ±2° 内，且实测双向差仍符合该表限制。两个盲点要一起提交，避免先提交一个点回看预期后再填另一点。数据、方向、版本及卡片关联使结果可追溯。
+用 scikit-learn IsotonicRegression 分别拟合相同网格的顺逆曲线。定位销权重 3，照片 1，拟合为随转速不降的加权平方误差最小值。在公共节点检查最大绝对回差，超过该表限制或加权角度均方根误差超过 2.5°时要求调整。旧式弧面指针“上端涨得快、下端慢”，五点阶点之间的直线弦会让中段盲点偏离真实弧线五度以上；盲点从未用于拟合的两个相邻转速区间中取整数中点，卡值改由保单调的三次弧重建（not-a-knot 三次样条，查询段出现非单调时退回 PCHIP 保形插值，见 `domain/dial_curve.py`），对平滑凸弧的卡值误差可压到真实弧线半度以内。见证输入中每个方向必须在预测 ±2° 内，且实测双向差仍符合该表限制。两个盲点要一起提交，避免先提交一个点回看预期后再填另一点。盲点通过时把当时的公共阶点刻度作为签发快照冻结到该卡（`050_card_scale_issue.sql`），之后拟合重试或中断都不改写已发刻度与中段卡值；展陈只按同一张卡回查该快照。数据、方向、版本及卡片关联使结果可追溯。
 
 | 接口 | 用途 |
 |---|---|
@@ -49,8 +49,9 @@ docker compose exec -T backend python -m scripts.seed_demo
 | `POST /dial-sessions/{id}/sweeps/up`、`/sweeps/down` | 按采集方向报送 RPM 和角度 |
 | `POST /dial-sessions/{id}/fit`、`GET /dial-analyses/{id}` | 异步拟合和工作版本 |
 | `POST /dial-sessions/{id}/blind-card`、`POST /blind-cards/{id}/observations` | 双方向的盲点见证 |
-| `GET /dial-sessions/{id}/scale-sheet` | 签发后取对照刻度 |
+| `GET /dial-sessions/{id}/scale-sheet`（可带 `?card_id=`） | 签发后取对照刻度，默认取本会话通过的那张卡的冻结签发结果 |
+| `GET /blind-cards/{id}/scale-sheet` | 展陈只按同一张卡回查展牌刻度的签发快照 |
 
-角色位置为 `core/access.py`、`migrations/001_core.sql`、`scripts/seed_demo.py` 和各路由。测量方向和来源见 `domain/contracts.py` 与 `migrations/020_directional_readings.sql`。拟合、盲卡及档案状态定义见 `migrations/010_dial_registry.sql`、`030_isotonic_results.sql`、`040_blind_witness.sql` 及 `domain/analyses.py`、`domain/witness.py`。
+角色位置为 `core/access.py`、`migrations/001_core.sql`、`scripts/seed_demo.py` 和各路由。测量方向和来源见 `domain/contracts.py` 与 `migrations/020_directional_readings.sql`。拟合、盲卡及档案状态定义见 `migrations/010_dial_registry.sql`、`030_isotonic_results.sql`、`040_blind_witness.sql`、`050_card_scale_issue.sql` 及 `domain/analyses.py`、`domain/witness.py`、`domain/scale_sheet.py`。
 
 五服务为 Nginx API 网关、FastAPI 后端、Python worker、PostgreSQL 16 与 Redis。领域实现位于 `backend/domain/`，持久化约束位于 `backend/migrations/`。本地修改后可重建 Compose；`docker compose down -v --remove-orphans` 清除演示数据。MIT License。

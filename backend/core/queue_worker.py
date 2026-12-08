@@ -63,7 +63,7 @@ def main():
     while not stop.is_set():
         try:
             if not perform_one():
-                stop.wait(0.25)
+                stop.wait(0.05)
         except Exception:
             log.exception("Worker could not transact")
             time.sleep(1)

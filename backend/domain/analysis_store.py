@@ -24,8 +24,13 @@ def knots(conn, analysis_id):
 
 def persist(conn, key, curves, peak, rmse, issue):
     with conn.cursor() as cursor:
-        cursor.executemany("INSERT INTO fitted_steps(analysis_id,direction,rpm,source_deg,fitted_deg) VALUES (%s,%s,%s,%s,%s)",
-                           [(key, direction, *p) for direction, curve in curves.items() for p in curve])
+        cursor.executemany(
+            "INSERT INTO fitted_steps(analysis_id,direction,rpm,source_deg,fitted_deg) "
+            "VALUES (%s,%s,%s,%s,%s) "
+            "ON CONFLICT (analysis_id,direction,rpm) DO UPDATE SET "
+            "source_deg=EXCLUDED.source_deg, fitted_deg=EXCLUDED.fitted_deg",
+            [(key, direction, *p) for direction, curve in curves.items() for p in curve],
+        )
     return conn.execute(
         "UPDATE dial_analyses SET state=%s,peak_hysteresis_deg=%s,max_rmse_deg=%s,issue=%s WHERE id=%s RETURNING *",
         ("needs_adjustment" if issue else "usable", peak, rmse, issue, key),

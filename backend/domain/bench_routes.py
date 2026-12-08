@@ -51,6 +51,12 @@ def result(analysis_id: int, user=Depends(allow())):
 
 
 @router.get("/dial-sessions/{session_id}/scale-sheet")
-def sheet(session_id: int, _user=Depends(allow())):
+def sheet(session_id: int, card_id: int | None = None, _user=Depends(allow())):
     with transaction() as conn:
-        return scale_sheet.final(conn, session_id)
+        return scale_sheet.final(conn, session_id, card_id)
+
+
+@router.get("/blind-cards/{card_id}/scale-sheet")
+def card_sheet(card_id: int, _user=Depends(allow())):
+    with transaction() as conn:
+        return scale_sheet.by_card(conn, card_id)

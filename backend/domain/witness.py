@@ -1,6 +1,6 @@
 from core.errors import DomainError
 
-from domain import analysis_store, blind_store, dial_curve, registry
+from domain import analysis_store, blind_store, dial_curve, registry, scale_sheet
 
 
 def view(conn, card_id, actor):
@@ -22,7 +22,10 @@ def start(conn, session_id, actor):
     card = blind_store.find(conn, fit["id"])
     if card is None:
         knots = analysis_store.knots(conn, fit["id"])
-        card = blind_store.create(conn, fit["id"], actor, dial_curve.blind_points(knots["up"], knots["down"]))
+        card = blind_store.create(
+            conn, fit["id"], actor,
+            dial_curve.blind_points(knots["up"], knots["down"], session["sweep_deg"]),
+        )
     return view(conn, card["id"], actor)
 
 
@@ -54,4 +57,7 @@ def submit(conn, card_id, actor, inputs):
                  ("passed" if verdict else "failed", card_id))
     if verdict:
         conn.execute("UPDATE dial_sessions SET state='released' WHERE id=%s", (card["session_id"],))
+        # Freeze the gallery issuance against this exact card before responding;
+        # later fit retries/interruptions keep this old issued version.
+        scale_sheet.freeze(conn, card_id)
     return view(conn, card_id, actor)
